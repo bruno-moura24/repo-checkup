@@ -1,0 +1,12 @@
+# Versão do Python usada quando o projeto não pede outra.
+python = "3.12"
+
+# Projetos que não devem ser verificados.
+ignorar = [
+    "rpa-bridge",  # precisa de PostgreSQL e já tem os próprios testes no GitHub
+]
+
+# Ajustes por projeto.
+[repos.hand-gesture-ai]
+python = "3.11"
+sistema = ["libgl1", "libglib2.0-0"]  # pacotes do Ubuntu, instalados antes do teste

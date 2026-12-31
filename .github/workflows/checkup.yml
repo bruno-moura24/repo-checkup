@@ -1,0 +1,112 @@
+name: Checkup
+
+on:
+  schedule:
+    - cron: "17 9 * * 1" # segundas-feiras, 9h17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: checkup
+  cancel-in-progress: false
+
+jobs:
+  descobrir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      repos: ${{ steps.lista.outputs.repos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - id: lista
+        run: python -m checkup descobrir
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # Executa o código dos projetos. Não recebe a chave do App, e o token
+  # automático do GitHub fica sem nenhuma permissão.
+  testar:
+    needs: descobrir
+    if: needs.descobrir.outputs.repos != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions: {}
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        repo: ${{ fromJSON(needs.descobrir.outputs.repos) }}
+    name: testar ${{ matrix.repo.nome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.repo.python }}
+      - if: matrix.repo.sistema != ''
+        run: |
+          read -ra pacotes <<< "$SISTEMA"
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends "${pacotes[@]}"
+        env:
+          SISTEMA: ${{ matrix.repo.sistema }}
+      - run: python -m checkup testar "$REPOSITORIO"
+        env:
+          REPOSITORIO: ${{ matrix.repo.repositorio }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultado-${{ matrix.repo.nome }}
+          path: resultados/resultado-${{ matrix.repo.nome }}/resultado.json
+          retention-days: 14
+
+  avisar:
+    needs: [descobrir, testar]
+    if: ${{ !cancelled() && needs.descobrir.result == 'success' && needs.descobrir.outputs.repos != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      REPOS: ${{ needs.descobrir.outputs.repos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: resultado-*
+          path: resultados
+
+      # Enquanto o App não estiver configurado, só mostra o que faria.
+      - if: vars.APP_CLIENT_ID == ''
+        run: python -m checkup avisar --simular
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - if: vars.APP_CLIENT_ID != ''
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-issues: write
+      - if: vars.APP_CLIENT_ID != ''
+        run: python -m checkup avisar --autor "$AUTOR"
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          AUTOR: ${{ steps.app.outputs.app-slug }}[bot]
