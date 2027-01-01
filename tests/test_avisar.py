@@ -12,7 +12,7 @@ REPO = {"name": "bom", "repository": "ana/bom", "python": "3.12", "system": ""}
 
 
 def resultado(situacao="falhou", **mudancas):
-    return {"situacao": situacao, "etapa": "testar" if situacao == "falhou" else "", "commit": "a" * 40,
+    return {"situacao": situacao, "etapa": {"falhou": "testar", "inconclusivo": "baixar"}.get(situacao, ""), "commit": "a" * 40,
             "python": "3.12.4", "resumo": "ValueError: quebrou" if situacao == "falhou" else "",
             "log": "saída", "versoes": "httpx==1.0", "testes": True} | mudancas  # fmt: skip
 
@@ -109,7 +109,7 @@ def test_impressao_ignora_o_que_muda_a_cada_semana():
 @pytest.mark.parametrize(
     "mudancas",
     [
-        {"situacao": "ótimo"}, {"etapa": "../../x"}, {"etapa": "baixar"}, {"commit": "main"}, {"log": None},
+        {"situacao": "ótimo"}, {"etapa": "../../x"}, {"etapa": "baixar"}, {"situacao": "inconclusivo", "etapa": "../../x"}, {"commit": "main"}, {"log": None},
         {"python": "3.12.4](https://mal.example)"}, {"log": "x" * 300_000},
     ],
 )  # fmt: skip
@@ -212,4 +212,4 @@ def test_comando_avisa_no_repositorio_escolhido(falso, github, semana, tmp_path,
     monkeypatch.setattr("sys.argv", ["checkup", "avisar", *argumentos])
     assert main() == 0
     assert falso.issues[0]["repo"] == "ana/perfil"
-    assert "| bom | failed | open |" in capsys.readouterr().out
+    assert "| bom | failed | open | run the tests: ValueError: quebrou |" in capsys.readouterr().out

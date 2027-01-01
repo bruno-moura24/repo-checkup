@@ -44,7 +44,8 @@ def ler_resultado(caminho: Path) -> dict:
         raise ResultadoInvalido("o resultado está fora do formato")
     if dados["situacao"] not in ("ok", "falhou", "inconclusivo"):
         raise ResultadoInvalido(t("resultado_formato"))
-    if dados["situacao"] == "falhou" and dados["etapa"] not in ETAPAS[1:]:
+    etapas = {"ok": ("",), "inconclusivo": ETAPAS[:1], "falhou": ETAPAS[1:]}
+    if dados["etapa"] not in etapas[dados["situacao"]]:
         raise ResultadoInvalido(t("resultado_formato"))
     if dados["situacao"] != "inconclusivo" and not re.fullmatch(r"[0-9a-f]{40}", dados["commit"]):
         raise ResultadoInvalido(t("resultado_formato"))
@@ -147,7 +148,7 @@ def avisar(
                 linha["detalhe"] = "" if resultado["testes"] else t("sem_testes")
             else:
                 primeira = resultado["resumo"].strip().partition("\n")[0]
-                linha["detalhe"] = f"{resultado['etapa']}: {primeira}"
+                linha["detalhe"] = f"{t('etapa_' + resultado['etapa'])}: {primeira}"
             issue = achar_issue(github, destino or repo["repository"], repo["name"], autor, destino is not None)
             acao = decidir(resultado, issue)
             if not simular:

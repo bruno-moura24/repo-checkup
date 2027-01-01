@@ -9,6 +9,7 @@ TEXTOS = {
         "titulo_central": "{nome} não funciona em uma instalação nova",
         "este_projeto": "este projeto",
         "abertura": "Instalei {projeto} do zero e ele falhou ao **{etapa}**. Tentei duas vezes antes de avisar.",
+        "etapa_baixar": "baixar o projeto",
         "etapa_instalar": "instalar as dependências",
         "etapa_importar": "importar as bibliotecas instaladas",
         "etapa_testar": "rodar os testes",
@@ -52,6 +53,7 @@ TEXTOS = {
         "este_projeto": "this project",
         "abertura": "A clean install of {projeto} failed at this step: **{etapa}**. "
         "It was tried twice before this report.",
+        "etapa_baixar": "download the project",
         "etapa_instalar": "install the dependencies",
         "etapa_importar": "import the installed libraries",
         "etapa_testar": "run the tests",
