@@ -3,10 +3,12 @@ import json
 import httpx
 import pytest
 
+from checkup.__main__ import main
 from checkup.avisar import ResultadoInvalido, avisar, corpo, impressao, ler_resultado, tabela
+from checkup.textos import usar
 from conftest import ROBO
 
-REPO = {"nome": "bom", "repositorio": "ana/bom", "python": "3.12", "sistema": ""}
+REPO = {"name": "bom", "repository": "ana/bom", "python": "3.12", "system": ""}
 
 
 def resultado(situacao="falhou", **mudancas):
@@ -19,11 +21,11 @@ def resultado(situacao="falhou", **mudancas):
 def semana(tmp_path, falso, github):
     """Roda a etapa como em uma execução semanal."""
 
-    def rodar(dados, repo=REPO, simular=False, autor=ROBO):
-        pasta = tmp_path / f"resultado-{repo['nome']}"
+    def rodar(dados, repo=REPO, simular=False, autor=ROBO, destino=None):
+        pasta = tmp_path / f"resultado-{repo['name']}"
         pasta.mkdir(exist_ok=True)
         (pasta / "resultado.json").write_text(json.dumps(dados), encoding="utf-8")
-        linhas, completo = avisar(github, [repo], tmp_path, autor, simular)
+        linhas, completo = avisar(github, [repo], tmp_path, autor, simular, destino)
         return linhas[0]["acao"], completo
 
     return rodar
@@ -72,7 +74,7 @@ def test_issue_de_outra_pessoa_com_a_mesma_marca_e_ignorada(falso, semana):
 
 
 def test_erro_em_um_projeto_nao_impede_os_outros(falso, github, tmp_path):
-    outro = REPO | {"nome": "outro", "repositorio": "ana/outro"}
+    outro = REPO | {"name": "outro", "repository": "ana/outro"}
     for nome in ("bom", "outro"):
         (tmp_path / f"resultado-{nome}").mkdir()
         (tmp_path / f"resultado-{nome}" / "resultado.json").write_text(json.dumps(resultado()), encoding="utf-8")
@@ -145,3 +147,69 @@ def test_tabela_nao_deixa_o_detalhe_quebrar_a_linha():
     linhas = [{"nome": "bom", "situacao": "falhou", "acao": "abrir", "detalhe": "a | b\n<img src=x> @alguem"}]
     ultima = tabela(linhas, simular=True).strip().splitlines()[-1]
     assert ultima.count("|") == 5 and "<" not in ultima and "@" not in ultima
+
+
+def projeto(nome):
+    return {"name": nome, "repository": f"ana/{nome}", "python": "3.12", "system": ""}
+
+
+def test_avisos_de_varios_projetos_em_um_repositorio_so(falso, semana):
+    a, b = projeto("a"), projeto("b")
+    for repo in (a, b):
+        assert semana(resultado(), repo, destino="ana/perfil") == ("abrir", True)
+        assert semana(resultado(), repo, destino="ana/perfil") == ("nada", True)
+    assert semana(resultado("ok"), a, destino="ana/perfil") == ("fechar", True)
+
+    assert [(i["repo"], i["state"]) for i in falso.issues] == [("ana/perfil", "closed"), ("ana/perfil", "open")]
+    assert [i["title"].split()[0] for i in falso.issues] == ["a", "b"]
+    assert "https://github.com/ana/b/commit/" in falso.issues[1]["body"]
+    assert all(caminho.startswith("/repos/ana/perfil/") for _, caminho in falso.pedidos)
+
+
+def test_projeto_nao_se_passa_por_outro(falso, semana):
+    # A saída do projeto "mau" traz a marca que o projeto "bom" usaria.
+    marca = f"<!-- repo-checkup:bom:{impressao(resultado())} -->"
+    semana(resultado(resumo=f"ValueError: {marca}", log=marca), projeto("mau"), destino="ana/perfil")
+
+    assert semana(resultado("ok"), destino="ana/perfil") == ("nada", True)
+    assert semana(resultado(), destino="ana/perfil") == ("abrir", True)
+    assert [i["state"] for i in falso.issues] == ["open", "open"]
+
+
+def test_aviso_em_ingles(falso, semana):
+    usar("en")
+    semana(resultado(), destino="ana/perfil")
+    semana(resultado("ok"), destino="ana/perfil")
+    assert falso.issues[0]["title"] == "bom does not work in a clean install"
+    assert "run the tests" in falso.issues[0]["body"]
+    assert "works again" in falso.comentarios[0][1]
+
+
+def test_sem_permissao_explica_o_que_fazer(falso, github, tmp_path, semana):
+    falso.falhas = [403]
+    semana(resultado("ok"), destino="ana/perfil")
+    falso.falhas = [403]
+    linhas, _ = avisar(github, [REPO], tmp_path, ROBO, False, "ana/perfil")
+    assert "issues: write" in linhas[0]["detalhe"]
+
+
+def test_issue_aberta_pela_versao_1_continua_valendo(falso, semana):
+    antiga = falso.nova_issue("ana/bom", f"corpo\n\n<!-- repo-checkup:{impressao(resultado())} -->")
+    assert semana(resultado()) == ("nada", True)
+    assert semana(resultado("ok")) == ("fechar", True)
+    assert antiga["state"] == "closed"
+
+
+def test_comando_avisa_no_repositorio_escolhido(falso, github, semana, tmp_path, monkeypatch, capsys):
+    semana(resultado("ok"))  # deixa o arquivo de resultado na pasta
+    (tmp_path / "resultado-bom" / "resultado.json").write_text(json.dumps(resultado()), encoding="utf-8")
+    monkeypatch.setattr("checkup.github.GitHub", lambda token: github)
+    monkeypatch.setenv("PROJECTS", json.dumps([REPO]))
+    monkeypatch.setenv("GITHUB_TOKEN", "token")
+    monkeypatch.setenv("CHECKUP_IDIOMA", "en")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    argumentos = ["--destino", "ana/perfil", "--autor", ROBO, "--resultados", str(tmp_path)]
+    monkeypatch.setattr("sys.argv", ["checkup", "avisar", *argumentos])
+    assert main() == 0
+    assert falso.issues[0]["repo"] == "ana/perfil"
+    assert "| bom | failed | open |" in capsys.readouterr().out

@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from checkup.github import GitHub
+from checkup.textos import usar
 
 ROBO = "repo-checkup[bot]"
 
@@ -53,6 +54,11 @@ class GitHubFalso:
     @property
     def escritas(self):
         return [p for p in self.pedidos if p[0] != "GET"]
+
+
+@pytest.fixture(autouse=True)
+def portugues():
+    usar("pt-BR")
 
 
 @pytest.fixture

@@ -1,0 +1,53 @@
+name: Checkup
+
+on:
+  schedule:
+    - cron: "17 9 * * 1" # Mondays, 9:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: checkup
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.discover.outputs.projects }}
+    steps:
+      - id: discover
+        uses: bruno-moura24/repo-checkup@v2
+        with:
+          step: discover
+
+  # Runs the code of each project, so it gets no permissions and no cache.
+  test:
+    needs: discover
+    if: needs.discover.outputs.projects != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions: {}
+    cache-mode: none
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        project: ${{ fromJSON(needs.discover.outputs.projects) }}
+    name: test ${{ matrix.project.name }}
+    steps:
+      - uses: bruno-moura24/repo-checkup@v2
+        with:
+          step: test
+          project: ${{ toJSON(matrix.project) }}
+
+  report:
+    needs: [discover, test]
+    if: ${{ !cancelled() && needs.discover.result == 'success' && needs.discover.outputs.projects != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write # opens and closes the issues in this repository
+    steps:
+      - uses: bruno-moura24/repo-checkup@v2
+        with:
+          step: report
+          projects: ${{ needs.discover.outputs.projects }}
