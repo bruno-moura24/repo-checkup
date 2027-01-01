@@ -97,9 +97,9 @@ The `discover` step accepts a `config` in TOML:
             python = "3.12"            # default version, 3.10 or newer
             ignore = ["needs-database"]
 
-            [repos.my-opencv-project]
+            [repos.my-audio-project]
             python = "3.11"
-            system = ["libgl1", "libglib2.0-0"]  # Ubuntu packages
+            system = ["libportaudio2"]  # Ubuntu packages
 ```
 
 For messages and issues in Portuguese, add `language: pt-BR` to the three steps.
@@ -143,7 +143,7 @@ Installing a package runs other people's code. That is why each step runs in its
 - Only Python projects with a `requirements.txt` at the root, in repositories that are public.
 - In projects without tests, it confirms that the libraries install and open, not that the program works.
 - A test that needs a database or another service fails. Add that project to `ignore`.
-- If a Linux package is missing, such as the one for `libGL.so.1`, the error looks like the project's. Add the package to `system`.
+- If a Linux package is missing, the error looks like the project's. Add the package to `system`.
 - If you ignore, rename or delete a project that has an open issue, close that issue yourself.
 - It needs GitHub's Ubuntu machines (`ubuntu-latest`).
 

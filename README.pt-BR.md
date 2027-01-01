@@ -43,9 +43,9 @@ A etapa `discover` aceita uma configuração em TOML:
             python = "3.12"            # versão padrão, a partir da 3.10
             ignorar = ["precisa-de-banco"]
 
-            [repos.meu-projeto-opencv]
+            [repos.meu-projeto-de-audio]
             python = "3.11"
-            sistema = ["libgl1", "libglib2.0-0"]  # pacotes do Ubuntu
+            sistema = ["libportaudio2"]  # pacotes do Ubuntu
 ```
 
 ## Como funciona
@@ -87,7 +87,7 @@ Instalar um pacote executa código de terceiros. Por isso cada etapa roda em uma
 - Só verifica projetos Python com `requirements.txt` na raiz, em repositórios públicos.
 - Em projetos sem testes, confirma que as bibliotecas instalam e abrem, não que o programa funciona.
 - Um teste que depende de banco de dados ou de outro serviço falha. Nesse caso, inclua o projeto em `ignorar`.
-- Se faltar um pacote do Linux, como o de `libGL.so.1`, o erro parece ser do projeto. Inclua o pacote em `sistema`.
+- Se faltar um pacote do Linux, o erro parece ser do projeto. Inclua o pacote em `sistema`.
 - Se você ignorar, renomear ou apagar um projeto com issue aberta, feche essa issue por conta própria.
 - Precisa das máquinas Ubuntu do GitHub (`ubuntu-latest`).
 
