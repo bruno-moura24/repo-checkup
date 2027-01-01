@@ -4,22 +4,22 @@ from checkup.config import Config
 from checkup.github import GitHub
 
 
-def descobrir(github: GitHub, dono: str, config: Config) -> list[dict]:
+def descobrir(github: GitHub, dono: str, config: Config, exigir_issues: bool = True) -> list[dict]:
     escolhidos = []
     for repo in github.repositorios(dono):
         if repo["private"] or repo["fork"] or repo["archived"] or repo["name"] in config.ignorar:
             continue
-        if repo["language"] != "Python" or not repo["has_issues"]:
+        if repo["language"] != "Python" or (exigir_issues and not repo["has_issues"]):
             continue
         if not github.tem_arquivo(repo["full_name"], "requirements.txt"):
             continue
         ajuste = config.ajuste(repo["name"])
         escolhidos.append(
             {
-                "nome": repo["name"],
-                "repositorio": repo["full_name"],
+                "name": repo["name"],
+                "repository": repo["full_name"],
                 "python": ajuste.python,
-                "sistema": " ".join(ajuste.sistema),
+                "system": " ".join(ajuste.sistema),
             }
         )
     return escolhidos

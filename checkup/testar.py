@@ -14,6 +14,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from checkup.textos import t
+
 ETAPAS = ("baixar", "instalar", "importar", "testar")
 LIMITE_LOG = 6_000
 MINUTO = 60
@@ -79,7 +81,7 @@ def rodar(comando: list, pasta: Path, limite: int) -> tuple[int, str]:
             aviso = ""
         except subprocess.TimeoutExpired:
             codigo = -1
-            aviso = f"\nTempo esgotado depois de {limite // MINUTO} minutos."
+            aviso = "\n" + t("tempo_esgotado", minutos=limite // MINUTO)
         _encerrar(processo)
         processo.wait()
         arquivo.seek(0, os.SEEK_END)
@@ -102,9 +104,9 @@ def resumir(saida: str) -> str:
     if testes:
         return "\n".join(testes[:10])
     for linha in reversed(linhas):
-        if re.match(r"(ERROR:|error:|fatal:|Tempo esgotado|[\w.]*(Error|Exception|NotFound)\b)", linha):
+        if re.match(r"(ERROR:|error:|fatal:|Tempo esgotado|Timed out|[\w.]*(Error|Exception|NotFound)\b)", linha):
             return linha[:300]
-    return next((linha[:300] for linha in reversed(linhas) if linha), "Sem saída")
+    return next((linha[:300] for linha in reversed(linhas) if linha), t("sem_saida"))
 
 
 def _tem_testes(projeto: Path) -> bool:

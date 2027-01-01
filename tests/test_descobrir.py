@@ -3,7 +3,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from checkup.config import Ajuste, Config, ConfigInvalida, carregar
+from checkup.__main__ import main
+from checkup.config import Ajuste, Config, ConfigInvalida, carregar, interpretar
 from checkup.descobrir import descobrir
 
 
@@ -23,7 +24,7 @@ def test_escolhe_so_projetos_publicos_em_python_com_requirements(falso, github):
     config = Config(ignorar=frozenset({"ignorado"}), repos={"bom": Ajuste("3.11", ("libgl1", "ffmpeg"))})
 
     assert descobrir(github, "ana", config) == [
-        {"nome": "bom", "repositorio": "ana/bom", "python": "3.11", "sistema": "libgl1 ffmpeg"}
+        {"name": "bom", "repository": "ana/bom", "python": "3.11", "system": "libgl1 ffmpeg"}
     ]
 
 
@@ -62,6 +63,10 @@ def test_config_do_repositorio_e_valida():
         "[repos.x]\nsistema = ['libgl1; curl mal.example']",
         "[repos.x]\nsistema = ['--allow-unauthenticated']",
         "[repos.x]\nversao = '3.11'",
+        "python = '3.9'",  # a etapa de teste usa recursos do 3.10
+        "python = ",
+        "repos = 1",
+        "[repos]\nx = 1",
     ],
 )
 def test_config_invalida_e_recusada(tmp_path, texto):
@@ -69,3 +74,49 @@ def test_config_invalida_e_recusada(tmp_path, texto):
     arquivo.write_text(texto, encoding="utf-8")
     with pytest.raises(ConfigInvalida):
         carregar(arquivo)
+
+
+def test_config_aceita_os_nomes_em_ingles():
+    config = interpretar("ignore = ['x']\n[repos.y]\npython = '3.11'\nsystem = ['ffmpeg']", "config")
+    assert config == Config(ignorar=frozenset({"x"}), repos={"y": Ajuste("3.11", ("ffmpeg",))})
+
+
+def test_projeto_sem_issues_serve_quando_o_aviso_vai_para_outro_repositorio(falso, github):
+    falso.repos = [repo("sem-issues", has_issues=False)]
+    falso.arquivos = {("ana/sem-issues", "requirements.txt")}
+    assert descobrir(github, "ana", Config()) == []
+    assert len(descobrir(github, "ana", Config(), exigir_issues=False)) == 1
+
+
+@pytest.fixture
+def comando(monkeypatch, github, tmp_path):
+    """Roda o comando descobrir como a action, com a configuração em uma variável."""
+
+    def rodar(config=""):
+        monkeypatch.setattr("checkup.github.GitHub", lambda token: github)
+        monkeypatch.setattr("sys.argv", ["checkup", "descobrir", "--dono", "ana"])
+        monkeypatch.setenv("CHECKUP_CONFIG", config)
+        monkeypatch.setenv("CHECKUP_IDIOMA", "en")
+        monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "saida"))
+        return main()
+
+    return rodar
+
+
+def test_comando_usa_a_configuracao_da_action(falso, comando, tmp_path):
+    falso.repos = [repo("a"), repo("b")]
+    falso.arquivos = {(r["full_name"], "requirements.txt") for r in falso.repos}
+    assert comando("ignore = ['a']") == 0
+    assert (tmp_path / "saida").read_text(encoding="utf-8").startswith('projects=[{"name": "b"')
+
+
+def test_erro_de_configuracao_sai_no_idioma_escolhido(comando):
+    with pytest.raises(SystemExit, match="Unknown option"):
+        comando("ignored = []")
+
+
+def test_projetos_demais_para_o_github(falso, comando):
+    falso.repos = [repo(f"p{n}") for n in range(257)]
+    falso.arquivos = {(r["full_name"], "requirements.txt") for r in falso.repos}
+    with pytest.raises(SystemExit, match="256"):
+        comando()
