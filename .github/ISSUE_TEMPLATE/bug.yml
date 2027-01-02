@@ -1,0 +1,54 @@
+name: Bug
+description: Something in repo-checkup doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or Portuguese. / Pode escrever em português.
+
+        If repo-checkup says that your project is broken and you disagree, please read [Limits](https://github.com/bruno-moura24/repo-checkup#limits) first.
+
+        This issue is public. Remove tokens, passwords and private data before you paste anything.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where did it happen?
+      options:
+        - discover
+        - test
+        - report
+        - On my computer
+        - I don't know
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What comes after the @ in your workflow.
+      placeholder: v2
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message or log
+      render: text
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Your workflow file
+      description: Only if you changed something in the example from the README.
+      render: yaml
+  - type: input
+    id: run
+    attributes:
+      label: Link to the run or to the project
+      description: If they are public, this is the fastest way to find the cause.
