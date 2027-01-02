@@ -113,6 +113,10 @@ python -m checkup avisar --repos repos.json --simular
 
 O comando `testar` executa o código do projeto na sua máquina. Use só com projetos em que você confia.
 
+## Como contribuir
+
+Dúvidas, ideias e correções são bem-vindas: veja o [CONTRIBUTING.md](CONTRIBUTING.md#como-contribuir). Para avisar sobre uma falha de segurança, siga o [SECURITY.md](SECURITY.md#segurança).
+
 ## Licença
 
 [MIT](LICENSE)

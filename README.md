@@ -164,6 +164,10 @@ python -m checkup --idioma en avisar --repos projects.json --simular
 
 `testar` runs the project's code on your machine. Use it only with projects that you trust. `--simular` only shows what would happen.
 
+## Contributing
+
+Questions, ideas and fixes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, follow [SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE)
